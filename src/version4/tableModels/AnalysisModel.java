@@ -141,7 +141,7 @@ public class AnalysisModel extends AbstractTableModel implements ChangeListener,
             case 10:
                 return oneDecPlac.format(dataset.getPorodExponent());
             case 11:
-                return (int)dataset.getPorodVolume();
+                return dataset.getDefaultPorodVolume();   // real space (P(r)) when available
             case 12:
                 return scientific.format(dataset.getScaleFactor());
             case 13:  // Manual Guinier button

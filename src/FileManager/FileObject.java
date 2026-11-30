@@ -440,7 +440,13 @@ public class FileObject {
         newLines += String.format("REMARK 265                       RECI Rg : %.3E (Angstroms)%n", dataset.getGuinierRg());
         newLines += String.format("REMARK 265           RECI Rg ERROR (+/-) : %.3E %n", dataset.getGuinierRgerror());
         newLines += String.format("REMARK 265            PERCENT DIFFERENCE : %.3f %n", diff);
-        newLines += String.format("REMARK 265                        VOLUME : %d (Angstroms^3) %n", dataset.getPorodVolume());
+        // VOLUME is the reported Porod volume: real space (from the P(r)) when there is one
+        newLines += String.format("REMARK 265                        VOLUME : %d (Angstroms^3) %n", dataset.getDefaultPorodVolume());
+        newLines += String.format("REMARK 265                 VOLUME SOURCE : %s%s %n", dataset.getDefaultPorodVolumeSource(),
+                dataset.getDefaultPorodVolume() > 0 ? " (UPPER LIMIT)" : "");
+        if (dataset.getPorodVolume() > 0){
+            newLines += String.format("REMARK 265                   RECI VOLUME : %d (Angstroms^3) %n", dataset.getPorodVolume());
+        }
         if (dataset.getPorodVolumeReal() > 0){
             newLines += String.format("REMARK 265                   REAL VOLUME : %d (Angstroms^3) %n", dataset.getPorodVolumeReal());
             IndirectFT ift = (dataset.getRealSpaceModel() == null) ? null : dataset.getRealSpaceModel().getIndirectFTModel();

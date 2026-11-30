@@ -55,7 +55,9 @@ public class SasResult  {
             tempHeader += String.format("_sas_result.real_space_I0_error ? %n");
             tempHeader += String.format("_sas_result.real_space_Rg ? %n");
             tempHeader += String.format("_sas_result.real_space_Rg_error ? %n");
-            tempHeader += String.format("_sas_result.real_space_volume %n");
+            tempHeader += (dataset.getPorodVolumeReal() > 0)
+                    ? String.format("_sas_result.real_space_volume %d %n", dataset.getPorodVolumeReal())
+                    : String.format("_sas_result.real_space_volume ? %n");
             tempHeader += String.format("_sas_result.real_space_volume_error ? %n");
         }
 

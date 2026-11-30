@@ -72,7 +72,6 @@ public class SasSample implements Hidable{
 
     @JsonIgnoreProperties("hidden")
     public Float getSec_flow_rate() {
-        System.out.println("sec_flow_rate " + sec_flow_rate);
         return sec_flow_rate;
     }
 

@@ -109,6 +109,19 @@ public class SECTool extends JDialog {
     private JButton editDetailsButton;
     private JTextField saveAsTextField;
     private JButton SetBufferButton;
+    private JLabel injectedVolumeLabel;
+    private JTextField injectedVolumeField;   // sample record: concentration.injection_volume_ul
+    private JLabel injectedConcLabel;
+    private JTextField injectedConcField;     // sample record: concentration.injected.concentration_mg_per_ml
+    private JLabel columnLabel;
+    private JComboBox<Object> columnComboBox;  // sample record: concentration.column
+    private JLabel flowRateLabel;
+    private JTextField flowRateField;         // sample record: concentration.column.flow_rate_ul_per_min
+    /** run entries still showing Scatter's default, not yet entered or confirmed by the user */
+    private final java.util.Set<JComponent> unconfirmedRunEntries = new java.util.HashSet<>();
+    private boolean fillingRunEntries;        // true while the entries are set from the file
+    /** saves the run entries 0.7 s after the last keystroke, so nothing typed is lost to a button click */
+    private final javax.swing.Timer runEntrySaver = new javax.swing.Timer(700, e -> commitInjection());
 
     private JPanel selectedRegionPanel;
     private JPanel SASPanel;
@@ -262,13 +275,16 @@ public class SECTool extends JDialog {
             public void actionPerformed(ActionEvent e) {
 
                 if (secFile instanceof Object){
+                    commitInjection();                      // entries typed but not yet saved
                     SasObjectForm editForm = new SasObjectForm(secFile.getSasObject(), true);
                     editForm.pack();
                     editForm.setVisible(true);             // modal: returns when the form is closed
                     if (editForm.isUpdated()) {
                         // save the details in the file now (header line only, atomic rewrite if it grows)
                         try {
+                            takeRunFromSasSample();           // column or flow rate edited in the form
                             secFile.updateHeader();
+                            showInjection();
                             status.setText("Details saved in " + secFile.getFilename());
                         } catch (RuntimeException ex) {
                             status.setText("Could not save the details in the file: " + ex.getMessage());
@@ -280,6 +296,48 @@ public class SECTool extends JDialog {
             }
         });
 
+
+        // injection, column and flow rate: stored in the file as soon as they are entered (Enter or leaving the field)
+        columnComboBox.setModel(new DefaultComboBoxModel<>(version4.SEC.SecRunDefaults.COLUMNS.toArray()));
+        for (JTextField f : new JTextField[]{injectedVolumeField, injectedConcField, flowRateField}) {
+            f.addActionListener(e -> {                  // Enter confirms the value shown, default or not
+                unconfirmedRunEntries.remove(f);
+                commitInjection();
+            });
+            f.addFocusListener(new java.awt.event.FocusAdapter() {
+                @Override
+                public void focusLost(java.awt.event.FocusEvent e) { commitInjection(); }
+            });
+            f.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+                private void typed() {
+                    if (fillingRunEntries) return;
+                    unconfirmedRunEntries.remove(f);
+                    markInjectionFields();
+                    runEntrySaver.restart();            // saved shortly after typing stops
+                }
+                public void insertUpdate(javax.swing.event.DocumentEvent e) { typed(); }
+                public void removeUpdate(javax.swing.event.DocumentEvent e) { typed(); }
+                public void changedUpdate(javax.swing.event.DocumentEvent e) { typed(); }
+            });
+        }
+        columnComboBox.addActionListener(e -> {
+            if (fillingRunEntries) return;
+            unconfirmedRunEntries.remove(columnComboBox);
+            commitInjection();
+        });
+        // a column name typed into the box (not chosen from the list)
+        ((JTextField) columnComboBox.getEditor().getEditorComponent()).getDocument().addDocumentListener(
+                new javax.swing.event.DocumentListener() {
+                    private void typed() {
+                        if (fillingRunEntries) return;
+                        unconfirmedRunEntries.remove(columnComboBox);
+                        runEntrySaver.restart();
+                    }
+                    public void insertUpdate(javax.swing.event.DocumentEvent e) { typed(); }
+                    public void removeUpdate(javax.swing.event.DocumentEvent e) { typed(); }
+                    public void changedUpdate(javax.swing.event.DocumentEvent e) { typed(); }
+                });
+        showInjection();
 
         TRACEButton.addActionListener(new   ActionListener() {
             @Override
@@ -423,6 +481,7 @@ public class SECTool extends JDialog {
                 selectedIndices.clear();
                 sasPlotCollection.removeAllSeries();
                 secFile = null;
+                showInjection();
                 frameToMergeStart=0;
                 frameToMergeEnd=0;
                 rangeSetLabel.setText("- : -");
@@ -1521,6 +1580,7 @@ plot.setRangeGridlinesVisible(false);
     private void showSecFile(SECFile loaded) {
         if (secFile != null && secFile != loaded) secFile.closeFile();
         secFile = loaded;
+        showInjection();
         updateSignalPlot();
         selectedIndices.clear();
         for (int i = 0; i < secFile.getTotalFrames(); i++) {
@@ -1614,6 +1674,7 @@ plot.setRangeGridlinesVisible(false);
                     return new SECFile(new File(secfilename));
                 }, updated -> {
                     secFile = updated;
+                    showInjection();
                     if (selectedEnd > selectedStart) {
                         updateSelectedRegionPanel();
                     }
@@ -1629,6 +1690,7 @@ plot.setRangeGridlinesVisible(false);
                     return new SECFile(new File(secfilename));
                 }, updated -> {
                     secFile = updated;
+                    showInjection();
                     status.setText("Details saved");
                 });
             }
@@ -1656,5 +1718,229 @@ plot.setRangeGridlinesVisible(false);
         SetBufferButton.setEnabled(true);
         TRACEButton.setEnabled(true);
         outputDirButton.setEnabled(true);
+    }
+
+    // ------------------------------------------------------------------ injected sample, column, flow rate
+
+    /**
+     * The injection, column and flow rate of the open SEC file. Entries the file does not have show
+     * Scatter's defaults (31 uL of 7 mg/mL on a KW-403 at 180 uL/min) in amber; they are stored only
+     * once the user types a value or presses Enter on the default.
+     */
+    private void showInjection() {
+        boolean open = secFile != null;
+        for (JComponent f : new JComponent[]{injectedVolumeField, injectedConcField, columnComboBox, flowRateField}) f.setEnabled(open);
+        fillingRunEntries = true;
+        try {
+            unconfirmedRunEntries.clear();
+            if (!open) {
+                injectedVolumeField.setText("");
+                injectedConcField.setText("");
+                flowRateField.setText("");
+                columnComboBox.setSelectedItem(null);
+                return;
+            }
+            takeRunFromSasSample();                 // older files: column and flow rate only in _sas_sample
+            version4.sasCIF.SampleRecord.Concentration c = secFile.getSasObject().getSampleRecord().concentration;
+            showEntry(injectedVolumeField, c.injectionVolumeUl, version4.SEC.SecRunDefaults.INJECTION_VOLUME_UL);
+            showEntry(injectedConcField, c.injected == null ? null : c.injected.concentrationMgPerMl,
+                    version4.SEC.SecRunDefaults.INJECTED_MG_PER_ML);
+            showEntry(flowRateField, c.column == null ? null : c.column.flowRateUlPerMin,
+                    version4.SEC.SecRunDefaults.FLOW_RATE_UL_PER_MIN);
+            String name = c.column == null ? null : c.column.name;
+            if (name == null || name.trim().isEmpty()) {
+                columnComboBox.setSelectedItem(version4.SEC.SecRunDefaults.column(version4.SEC.SecRunDefaults.COLUMN));
+                unconfirmedRunEntries.add(columnComboBox);
+            } else {
+                version4.SEC.SecRunDefaults.ColumnType listed = version4.SEC.SecRunDefaults.column(name);
+                columnComboBox.setSelectedItem(listed != null ? listed : name);
+            }
+        } finally {
+            fillingRunEntries = false;
+        }
+        markInjectionFields();
+    }
+
+    private void showEntry(JTextField field, Double stored, double fallback) {
+        field.setText(formatNumber(stored != null ? stored : fallback));
+        if (stored == null) unconfirmedRunEntries.add(field);
+    }
+
+    /**
+     * Reads the confirmed entries into the sample record and writes the header line of the SEC file when
+     * anything changed. An entry that is not a positive number is shown in red and nothing is stored;
+     * an empty entry clears the value.
+     */
+    private void commitInjection() {
+        runEntrySaver.stop();
+        if (secFile == null || fillingRunEntries) return;
+        Double volume = confirmed(injectedVolumeField), conc = confirmed(injectedConcField), flow = confirmed(flowRateField);
+        markInjectionFields();
+        if (isBad(volume) || isBad(conc) || isBad(flow)) {
+            status.setText("Injected volume, concentration and flow rate must be positive numbers");
+            return;
+        }
+        version4.sasCIF.SampleRecord.Concentration c = secFile.getSasObject().getSampleRecord().concentration;
+        boolean changed = false;
+
+        if (!unconfirmedRunEntries.contains(injectedVolumeField) && !java.util.Objects.equals(volume, c.injectionVolumeUl)) {
+            c.injectionVolumeUl = volume;
+            changed = true;
+        }
+        Double oldConc = c.injected == null ? null : c.injected.concentrationMgPerMl;
+        if (!unconfirmedRunEntries.contains(injectedConcField) && !java.util.Objects.equals(conc, oldConc)) {
+            if (c.injected == null) c.injected = new version4.sasCIF.SampleRecord.Measurement();
+            c.injected.concentrationMgPerMl = conc;
+            changed = true;
+        }
+        if (!unconfirmedRunEntries.contains(columnComboBox)) {
+            Object item = columnComboBox.isEditable() && columnComboBox.getEditor().getEditorComponent().hasFocus()
+                    ? columnComboBox.getEditor().getItem() : columnComboBox.getSelectedItem();
+            String name = item == null ? "" : item.toString().trim();
+            version4.SEC.SecRunDefaults.ColumnType typed = version4.SEC.SecRunDefaults.column(name);
+            if (typed != null) name = typed.name;
+            String old = c.column == null || c.column.name == null ? "" : c.column.name;
+            if (!name.equals(old)) {
+                Double keepFlow = c.column == null ? null : c.column.flowRateUlPerMin;
+                version4.SEC.SecRunDefaults.ColumnType listed = version4.SEC.SecRunDefaults.column(name);
+                if (name.isEmpty()) {
+                    c.column = keepFlow == null ? null : new version4.sasCIF.SampleRecord.Column();
+                } else if (listed != null) {
+                    c.column = listed.toRecord();
+                } else {
+                    c.column = new version4.sasCIF.SampleRecord.Column();
+                    c.column.name = name;
+                }
+                if (c.column != null) c.column.flowRateUlPerMin = keepFlow;
+                changed = true;
+            }
+        }
+        Double oldFlow = c.column == null ? null : c.column.flowRateUlPerMin;
+        if (!unconfirmedRunEntries.contains(flowRateField) && !java.util.Objects.equals(flow, oldFlow)) {
+            if (c.column == null) c.column = new version4.sasCIF.SampleRecord.Column();
+            c.column.flowRateUlPerMin = flow;
+            changed = true;
+        }
+        if (!changed) return;
+        putRunInSasSample(c);
+        try {
+            secFile.updateHeader();
+            String msg = injectionSummary(volume, conc) + " :: saved in " + secFile.getFilename();
+            if (version4.SEC.SecRunDefaults.isDefaultInjectionVolume(c.injectionVolumeUl)) {
+                msg = "31 \u00b5L is Scatter's default injection volume: check it is what you injected :: " + msg;
+            }
+            status.setText(msg);
+        } catch (RuntimeException ex) {
+            status.setText("Could not save the run details in the file: " + ex.getMessage());
+        }
+    }
+
+
+    /**
+     * The column and flow rate also live in the sasCIF sample (_sas_sample.sec_column and sec_flow_rate,
+     * in mL/min), which Edit Details shows; keep that copy the same as the sample record.
+     */
+    private void putRunInSasSample(version4.sasCIF.SampleRecord.Concentration c) {
+        version4.sasCIF.SasSample sample = secFile.getSasObject().getSasSample();
+        if (sample == null || c.column == null) return;
+        if (c.column.name != null && !c.column.name.isEmpty()) sample.setSec_column(c.column.toString());
+        if (c.column.flowRateUlPerMin != null) {
+            sample.setSec_flow_rate((float) (c.column.flowRateUlPerMin/1000.0));
+            sample.setSec_flow_rate_units("ml per minute");
+        }
+    }
+
+    /** after Edit Details: a column or flow rate changed there replaces the one in the sample record */
+    private void takeRunFromSasSample() {
+        version4.sasCIF.SasSample sample = secFile.getSasObject().getSasSample();
+        if (sample == null) return;
+        version4.sasCIF.SampleRecord.Concentration c = secFile.getSasObject().getSampleRecord().concentration;
+        String column = sample.getSec_column();
+        if (column != null && !column.trim().isEmpty()
+                && (c.column == null || !column.trim().equals(c.column.toString()))) {
+            Double keepFlow = c.column == null ? null : c.column.flowRateUlPerMin;
+            version4.SEC.SecRunDefaults.ColumnType listed = version4.SEC.SecRunDefaults.column(column);
+            if (listed == null) {
+                for (version4.SEC.SecRunDefaults.ColumnType t : version4.SEC.SecRunDefaults.COLUMNS) {
+                    if (column.contains(t.format) || column.toUpperCase().contains(t.name.toUpperCase())) { listed = t; break; }
+                }
+            }
+            if (listed != null) {
+                c.column = listed.toRecord();
+            } else {
+                c.column = new version4.sasCIF.SampleRecord.Column();
+                c.column.name = column.trim();
+            }
+            c.column.flowRateUlPerMin = keepFlow;
+        }
+        Float ml = sample.getSec_flow_rate();
+        if (ml != null && ml > 0) {
+            double ul = Math.rint(ml*1000.0*1000.0)/1000.0;   // mL/min to uL/min
+            if (c.column == null) c.column = new version4.sasCIF.SampleRecord.Column();
+            if (c.column.flowRateUlPerMin == null || Math.abs(c.column.flowRateUlPerMin - ul) > 1e-3) c.column.flowRateUlPerMin = ul;
+        }
+    }
+
+    /** the entry as a number, or null if unconfirmed or empty, NaN if not a positive number */
+    private Double confirmed(JTextField field) {
+        return parsePositive(field);
+    }
+
+    private static boolean isBad(Double v) { return v != null && v.isNaN(); }
+
+    /** null for an empty field, NaN for anything that is not a positive number */
+    static Double parsePositive(JTextField field) {
+        String t = field.getText().trim();
+        if (t.isEmpty()) return null;
+        try {
+            double v = Double.parseDouble(t);
+            return v > 0 && Double.isFinite(v) ? v : Double.NaN;
+        } catch (NumberFormatException e) {
+            return Double.NaN;
+        }
+    }
+
+    private static final Color DEFAULT_ENTRY = new Color(204, 110, 0), BAD_ENTRY = new Color(200, 30, 30);
+
+    /** red for an entry that is not a positive number, amber for an unconfirmed default */
+    private void markInjectionFields() {
+        String[] what = {"injection volume", "injected concentration", "flow rate"};
+        JTextField[] fields = {injectedVolumeField, injectedConcField, flowRateField};
+        String summary = injectionSummary(parsePositive(injectedVolumeField), parsePositive(injectedConcField));
+        for (int k = 0; k < fields.length; k++) {
+            JTextField f = fields[k];
+            boolean unconfirmed = unconfirmedRunEntries.contains(f);
+            f.setForeground(isBad(parsePositive(f)) ? BAD_ENTRY : unconfirmed ? DEFAULT_ENTRY : Color.BLACK);
+            f.setToolTipText(unconfirmed
+                    ? "Scatter's default " + what[k] + ", not your run: type your value, or press Enter to confirm it"
+                    : (k < 2 ? summary : "Flow rate of the run, in \u00b5L/min"));
+        }
+        Component editor = columnComboBox.getEditor().getEditorComponent();
+        boolean defaultColumn = unconfirmedRunEntries.contains(columnComboBox);
+        editor.setForeground(defaultColumn ? DEFAULT_ENTRY : Color.BLACK);
+        Object item = columnComboBox.getSelectedItem();
+        version4.SEC.SecRunDefaults.ColumnType listed = item instanceof version4.SEC.SecRunDefaults.ColumnType
+                ? (version4.SEC.SecRunDefaults.ColumnType) item : null;
+        String about = listed != null ? listed.format + ", " + formatNumber(listed.volumeMl) + " mL" : "SEC column used for this run";
+        columnComboBox.setToolTipText(defaultColumn ? "Scatter's default column (" + about + "), not your run: choose yours" : about);
+    }
+
+    /** "Injected 50 uL of 5 mg/mL = 250 ug" when both are known */
+    static String injectionSummary(Double volumeUl, Double concMgPerMl) {
+        boolean v = volumeUl != null && !volumeUl.isNaN(), c = concMgPerMl != null && !concMgPerMl.isNaN();
+        if (v && c) {
+            return "Injected " + formatNumber(volumeUl) + " \u00b5L of " + formatNumber(concMgPerMl) + " mg/mL = "
+                    + formatNumber(volumeUl*concMgPerMl) + " \u00b5g";
+        }
+        if (v) return "Injected " + formatNumber(volumeUl) + " \u00b5L; concentration not given";
+        if (c) return "Injected " + formatNumber(concMgPerMl) + " mg/mL; volume not given";
+        return "Injected volume and concentration not given";
+    }
+
+    static String formatNumber(double v) {
+        String s = String.format(java.util.Locale.ROOT, "%.4g", v);
+        if (s.contains("e")) return s;
+        if (s.contains(".")) s = s.replaceAll("0+$", "").replaceAll("\\.$", "");
+        return s;
     }
 }

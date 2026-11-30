@@ -125,7 +125,7 @@
                 </properties>
                 <border type="none"/>
                 <children>
-                  <grid id="e2c5d" binding="TraceReselectPanel" layout-manager="GridLayoutManager" row-count="2" column-count="2" same-size-horizontally="false" same-size-vertically="false" hgap="-1" vgap="-1">
+                  <grid id="e2c5d" binding="TraceReselectPanel" layout-manager="GridLayoutManager" row-count="6" column-count="2" same-size-horizontally="false" same-size-vertically="false" hgap="-1" vgap="-1">
                     <margin top="0" left="6" bottom="4" right="0"/>
                     <constraints>
                       <grid row="1" column="0" row-span="1" col-span="1" vsize-policy="3" hsize-policy="3" anchor="1" fill="1" indent="0" use-parent-layout="false"/>
@@ -177,6 +177,96 @@
                           <foreground color="-9994855"/>
                           <margin top="0" left="0" bottom="0" right="0"/>
                           <text value="SET BUFFER"/>
+                        </properties>
+                      </component>
+                      <component id="a71d2" class="javax.swing.JLabel" binding="injectedVolumeLabel">
+                        <constraints>
+                          <grid row="2" column="0" row-span="1" col-span="1" vsize-policy="0" hsize-policy="0" anchor="4" fill="0" indent="0" use-parent-layout="false"/>
+                        </constraints>
+                        <properties>
+                          <font name="Century Gothic"/>
+                          <foreground color="-1"/>
+                          <text value="INJECTED volume (µL)"/>
+                          <toolTipText value="Volume of sample injected onto the column, in microlitres"/>
+                        </properties>
+                      </component>
+                      <component id="a71d3" class="javax.swing.JTextField" binding="injectedVolumeField">
+                        <constraints>
+                          <grid row="2" column="1" row-span="1" col-span="1" vsize-policy="0" hsize-policy="6" anchor="8" fill="1" indent="0" use-parent-layout="false">
+                            <preferred-size width="70" height="-1"/>
+                          </grid>
+                        </constraints>
+                        <properties>
+                          <font name="Century Gothic"/>
+                          <horizontalAlignment value="4"/>
+                          <toolTipText value="Volume of sample injected onto the column, in microlitres"/>
+                        </properties>
+                      </component>
+                      <component id="a71d4" class="javax.swing.JLabel" binding="injectedConcLabel">
+                        <constraints>
+                          <grid row="3" column="0" row-span="1" col-span="1" vsize-policy="0" hsize-policy="0" anchor="4" fill="0" indent="0" use-parent-layout="false"/>
+                        </constraints>
+                        <properties>
+                          <font name="Century Gothic"/>
+                          <foreground color="-1"/>
+                          <text value="INJECTED conc. (mg/mL)"/>
+                          <toolTipText value="Concentration of the sample injected (all species), in mg/mL"/>
+                        </properties>
+                      </component>
+                      <component id="a71d5" class="javax.swing.JTextField" binding="injectedConcField">
+                        <constraints>
+                          <grid row="3" column="1" row-span="1" col-span="1" vsize-policy="0" hsize-policy="6" anchor="8" fill="1" indent="0" use-parent-layout="false">
+                            <preferred-size width="70" height="-1"/>
+                          </grid>
+                        </constraints>
+                        <properties>
+                          <font name="Century Gothic"/>
+                          <horizontalAlignment value="4"/>
+                          <toolTipText value="Concentration of the sample injected (all species), in mg/mL"/>
+                        </properties>
+                      </component>
+                      <component id="a71d6" class="javax.swing.JLabel" binding="columnLabel">
+                        <constraints>
+                          <grid row="4" column="0" row-span="1" col-span="1" vsize-policy="0" hsize-policy="0" anchor="4" fill="0" indent="0" use-parent-layout="false"/>
+                        </constraints>
+                        <properties>
+                          <font name="Century Gothic"/>
+                          <foreground color="-1"/>
+                          <text value="COLUMN"/>
+                          <toolTipText value="SEC column used for this run"/>
+                        </properties>
+                      </component>
+                      <component id="a71d7" class="javax.swing.JComboBox" binding="columnComboBox">
+                        <constraints>
+                          <grid row="4" column="1" row-span="1" col-span="1" vsize-policy="0" hsize-policy="6" anchor="8" fill="1" indent="0" use-parent-layout="false"/>
+                        </constraints>
+                        <properties>
+                          <editable value="true"/>
+                          <font name="Century Gothic"/>
+                          <toolTipText value="SEC column used for this run; type a name if it is not listed"/>
+                        </properties>
+                      </component>
+                      <component id="a71d8" class="javax.swing.JLabel" binding="flowRateLabel">
+                        <constraints>
+                          <grid row="5" column="0" row-span="1" col-span="1" vsize-policy="0" hsize-policy="0" anchor="4" fill="0" indent="0" use-parent-layout="false"/>
+                        </constraints>
+                        <properties>
+                          <font name="Century Gothic"/>
+                          <foreground color="-1"/>
+                          <text value="FLOW rate (µL/min)"/>
+                          <toolTipText value="Flow rate of the run, in microlitres per minute"/>
+                        </properties>
+                      </component>
+                      <component id="a71d9" class="javax.swing.JTextField" binding="flowRateField">
+                        <constraints>
+                          <grid row="5" column="1" row-span="1" col-span="1" vsize-policy="0" hsize-policy="6" anchor="8" fill="1" indent="0" use-parent-layout="false">
+                            <preferred-size width="70" height="-1"/>
+                          </grid>
+                        </constraints>
+                        <properties>
+                          <font name="Century Gothic"/>
+                          <horizontalAlignment value="4"/>
+                          <toolTipText value="Flow rate of the run, in microlitres per minute"/>
                         </properties>
                       </component>
                     </children>

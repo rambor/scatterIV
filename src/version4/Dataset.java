@@ -557,6 +557,24 @@ public class Dataset {
     public int getPorodVolumeReal(){
         return porodVolumeReal;
     }
+
+    /**
+     * The Porod volume to report: the real-space value from the P(r) model when there is one (it is
+     * computed automatically with every P(r) and integrates the smooth model I(q) to qmax), otherwise
+     * the reciprocal-space value from the Volume panel, otherwise 0. Either is an upper limit on the
+     * particle volume, because the invariant is truncated at qmax.
+     */
+    public int getDefaultPorodVolume(){
+        if (porodVolumeReal > 0) return porodVolumeReal;
+        return Math.max(porodVolume, 0);
+    }
+
+    /** where {@link #getDefaultPorodVolume()} comes from: "REAL SPACE", "RECIPROCAL SPACE" or "NOT DETERMINED" */
+    public String getDefaultPorodVolumeSource(){
+        if (porodVolumeReal > 0) return "REAL SPACE";
+        if (porodVolume > 0) return "RECIPROCAL SPACE";
+        return "NOT DETERMINED";
+    }
     public double getVC(){
         return vc;
     }

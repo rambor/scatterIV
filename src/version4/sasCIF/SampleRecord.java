@@ -188,12 +188,15 @@ public class SampleRecord {
         @JsonProperty("format") public String format;
         @JsonProperty("volume_ml") public Double volumeMl;
         @JsonProperty("void_volume_ml") public Double voidVolumeMl;
+        /** flow rate of the run */
+        @JsonProperty("flow_rate_ul_per_min") public Double flowRateUlPerMin;
         /** injected / apex concentration measured at {@link #referenceInjectionUl} */
         @JsonProperty("dilution_factor") public Double dilutionFactor;
         @JsonProperty("reference_injection_ul") public Double referenceInjectionUl;
 
         @Override
         public String toString() {
+            if (name != null && format != null && format.contains(name)) return format.trim();
             String s = (name == null ? "" : name) + (format == null || format.isEmpty() ? "" : " " + format);
             return s.trim();
         }
@@ -318,6 +321,7 @@ public class SampleRecord {
             out.add(kv("SEC COLUMN", c.column.toString()
                     + (c.column.volumeMl != null ? ", " + trim(c.column.volumeMl) + " mL" : "")));
         }
+        if (c.column != null && c.column.flowRateUlPerMin != null) out.add(kv("FLOW RATE (UL/MIN)", trim(c.column.flowRateUlPerMin)));
         if (c.molecularMassDa != null) out.add(kv("MOLECULAR MASS (DA)", trim(c.molecularMassDa)));
         out.add(kv("THEORETICAL MASS (DA)", theoreticalMassDa == null ? "NOT PROVIDED" : trim(Math.rint(theoreticalMassDa))));
         return out;

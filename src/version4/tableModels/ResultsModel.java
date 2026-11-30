@@ -62,15 +62,13 @@ public class ResultsModel extends AbstractTableModel {
             case 4: //Fit file - rendered as a checkbox
                 return Constants.OneDecPlace.format(dataset.getVC());
             case 5:
-                String vol = "<html><p><b>" + Constants.Scientific1.format(dataset.getPorodVolume()) + "</b></p><p>" + Constants.Scientific1.format(dataset.getPorodVolumeReal()) + "</p></html>";
-                return vol;
+                // reciprocal (top) and real space (bottom) as in the other columns; the reported one is bold
+                return twoLines(dataset.getPorodVolume(), dataset.getPorodVolumeReal(), dataset.getPorodVolumeReal() <= 0);
             //return (int)dataset.getPorodVolume();
             case 6:
-                String mass11 = "<html><p><b>" +  Constants.Scientific1.format(dataset.getPorodVolumeMass1p1()) + "</b></p><p>" + Constants.Scientific1.format(dataset.getPorodVolumeRealMass1p1()) + "</p></html>";
-                return mass11;
+                return twoLines(dataset.getPorodVolumeMass1p1(), dataset.getPorodVolumeRealMass1p1(), dataset.getPorodVolumeReal() <= 0);
             case 7:
-                String mass137 = "<html><p><b>" + Constants.Scientific1.format(dataset.getPorodVolumeMass1p37()) + "</b></p><p>" + Constants.Scientific1.format(dataset.getPorodVolumeRealMass1p37()) + "</p></html>";
-                return mass137;
+                return twoLines(dataset.getPorodVolumeMass1p37(), dataset.getPorodVolumeRealMass1p37(), dataset.getPorodVolumeReal() <= 0);
             case 8:
                 String massP = "<html><p><b>" + Constants.Scientific1.format(dataset.getMassProtein()) + "</b></p><p>" + Constants.Scientific1.format(dataset.getMassProteinReal()) + "</p></html>";
                 //return scientific.format(dataset.getMassProtein());
@@ -113,5 +111,13 @@ public class ResultsModel extends AbstractTableModel {
         //no matter where the cell appears onscreen.
         //editable 0,2,4,5,6,13,14
         return false;
+    }
+
+    /** "reciprocal / real" as two lines, the reported value in bold */
+    public static String twoLines(double reciprocal, double real, boolean reciprocalIsReported) {
+        String top = Constants.Scientific1.format(reciprocal), bottom = Constants.Scientific1.format(real);
+        return reciprocalIsReported
+                ? "<html><p><b>" + top + "</b></p><p>" + bottom + "</p></html>"
+                : "<html><p>" + top + "</p><p><b>" + bottom + "</b></p></html>";
     }
 }
