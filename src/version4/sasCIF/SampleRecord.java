@@ -182,7 +182,7 @@ public class SampleRecord {
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     public static class Column {
-        /** e.g. "Shodex KW-403-4F", "Superdex 200 Increase" */
+        /** e.g. "KW-403-4F", "Superdex 200 Increase" */
         @JsonProperty("name") public String name;
         /** e.g. "4.6 x 300 mm", "10/300 GL" */
         @JsonProperty("format") public String format;

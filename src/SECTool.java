@@ -409,12 +409,14 @@ public class SECTool extends JDialog {
                     String nameofnew = (saveAsTextField.getText().length() < 3) ? (secFile.getFilebase() + "_"+ Scatter.collectionSelected.getTotalDatasets()) : saveAsTextField.getText().replaceAll("\\W","_");
 
                     final SECFile source = secFile;
+                    final version4.SEC.MassBalance.Result balance = massBalance(frameToMergeStart, frameToMergeEnd);
                     runInBackground("Merging frames " + frameToMergeStart + " to " + frameToMergeEnd + "... please wait", () -> {
                         peakToMerge.run(); // runs doInBackground on this worker thread
                         peakToMerge.get();
                         // create new dataset from averaged and load into Analysis
                         Scatter.collectionSelected.createDataset(peakToMerge.getMerged(), peakToMerge.getMergedErrors(), nameofnew, true);
                         Scatter.collectionSelected.getLast().setSasObject(source.getSasObject());
+                        recordMassBalance(Scatter.collectionSelected.getLast(), balance);
                         FileObject dataToWrite = new FileObject(new File(source.getParentPath()), Scatter.version);
                         dataToWrite.writeSAXSFile(nameofnew, Scatter.collectionSelected.getLast());
 
@@ -1424,7 +1426,7 @@ plot.setRangeGridlinesVisible(false);
         upperPlot.addDomainMarker(selectedDatasetMarker);
         frameToMergeStart = startValue.intValue();
         frameToMergeEnd = endValue.intValue();
-        rangeSetLabel.setText("SELECTED :: "+startValue.intValue() + " : " + endValue.intValue());
+        showSelectionMassBalance();
         updateSASPlot( (int)(startValue + (int)Math.ceil(endValue-startValue)/2) + 1 );
     }
 
@@ -1720,6 +1722,72 @@ plot.setRangeGridlinesVisible(false);
         outputDirButton.setEnabled(true);
     }
 
+
+    // ------------------------------------------------------------------ mass balance of the selection
+
+    /**
+     * Share of the injected material in frames first..last and, with the injection, flow rate and frame
+     * time stored in the file, its concentration. Only stored (entered or confirmed) values are used,
+     * never the amber defaults. Null without a SEC file or eluted material.
+     */
+    private version4.SEC.MassBalance.Result massBalance(int first, int last) {
+        if (secFile == null || last < first) return null;
+        XYSeries trace = secFile.getSignalSeries();
+        int n = secFile.getTotalFrames();
+        double[] signal = new double[n];
+        java.util.Arrays.fill(signal, Double.NaN);
+        for (int i = 0; i < trace.getItemCount(); i++) {
+            int frame = (int) Math.round(trace.getX(i).doubleValue());
+            if (frame >= 0 && frame < n) signal[frame] = trace.getY(i).doubleValue();
+        }
+        XYSeries buffers = secFile.getBackground();
+        int[] bufferFrames = new int[buffers.getItemCount()];
+        for (int i = 0; i < bufferFrames.length; i++) bufferFrames[i] = (int) Math.round(buffers.getX(i).doubleValue());
+
+        version4.sasCIF.SasObject sas = secFile.getSasObject();
+        version4.sasCIF.SampleRecord.Concentration c = sas.getSampleRecord().concentration;
+        double frameSeconds = sas.getSasScan() == null ? 0 : sas.getSasScan().getExposure_time() + sas.getSasScan().getDead_time();
+        return version4.SEC.MassBalance.compute(signal, bufferFrames, first, last,
+                c.injectionVolumeUl, c.injected == null ? null : c.injected.concentrationMgPerMl,
+                c.column == null ? null : c.column.flowRateUlPerMin, frameSeconds);
+    }
+
+    /** the selection label: frames, share of the injected material and its concentration */
+    private void showSelectionMassBalance() {
+        String frames = "SELECTED :: " + frameToMergeStart + " : " + frameToMergeEnd;
+        version4.SEC.MassBalance.Result r = massBalance(frameToMergeStart, frameToMergeEnd);
+        if (r == null) {
+            rangeSetLabel.setText(frames);
+            rangeSetLabel.setToolTipText(null);
+            return;
+        }
+        // three short lines, so the label does not push the panel wider
+        String concentration = r.concentrationText();
+        rangeSetLabel.setText("<html>" + frames + "<br>" + r.fractionText()
+                + (concentration == null ? "" : "<br>" + concentration) + "</html>");
+        String tip = r.report().replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br>");
+        if (!r.hasConcentration()) tip += "<br>Enter the injected volume, concentration and flow rate for the concentration.";
+        rangeSetLabel.setToolTipText("<html><pre>" + tip + "</pre></html>");
+    }
+
+    /**
+     * The merged (scaled average) curve is on the scale of the selection's strongest frame, so that
+     * frame's mass-balance concentration is the curve's concentration.
+     */
+    private static void recordMassBalance(version4.Dataset ds, version4.SEC.MassBalance.Result r) {
+        if (r == null) return;
+        ds.appendExperimentalNotes(r.report().trim());
+        if (!r.hasConcentration()) return;
+        version4.sasCIF.SampleRecord.Concentration c = ds.getSasObject().getSampleRecord().concentration;
+        c.valueMgPerMl = r.maxMgPerMl;
+        c.source = version4.sasCIF.SampleRecord.ConcentrationSource.MASS_BALANCE;
+        c.method = String.format(java.util.Locale.ROOT,
+                "mass balance: %.1f%% of %s ug injected in frames %d-%d; frame %d (reference of the scaled average) "
+                        + "%s mg/mL, frames %s-%s mg/mL; assumes full recovery",
+                100*r.fraction, formatNumber(r.injectedUg), r.start, r.end, r.strongestFrame,
+                formatNumber(r.maxMgPerMl), formatNumber(r.minMgPerMl), formatNumber(r.maxMgPerMl));
+    }
+
     // ------------------------------------------------------------------ injected sample, column, flow rate
 
     /**
@@ -1753,6 +1821,8 @@ plot.setRangeGridlinesVisible(false);
                 unconfirmedRunEntries.add(columnComboBox);
             } else {
                 version4.SEC.SecRunDefaults.ColumnType listed = version4.SEC.SecRunDefaults.column(name);
+                // a listed column takes the current description (older files say "Shodex ...")
+                if (listed != null) c.column.format = listed.format;
                 columnComboBox.setSelectedItem(listed != null ? listed : name);
             }
         } finally {
@@ -1830,6 +1900,7 @@ plot.setRangeGridlinesVisible(false);
                 msg = "31 \u00b5L is Scatter's default injection volume: check it is what you injected :: " + msg;
             }
             status.setText(msg);
+            if (frameToMergeEnd > frameToMergeStart) showSelectionMassBalance();
         } catch (RuntimeException ex) {
             status.setText("Could not save the run details in the file: " + ex.getMessage());
         }

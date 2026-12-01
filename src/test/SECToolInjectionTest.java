@@ -54,7 +54,7 @@ public class SECToolInjectionTest {
         assertEquals("S-200", version4.SEC.SecRunDefaults.column("S 200").name);
         assertNull(version4.SEC.SecRunDefaults.column("Superose 6"));
         SampleRecord.Column c = version4.SEC.SecRunDefaults.column("KW-403").toRecord();
-        assertEquals("Shodex KW-403-4F, 4.6 x 300 mm", c.toString());
+        assertEquals("KW-403-4F, 4.9 mL", c.toString());
         assertEquals(4.99, c.volumeMl, 0);
     }
 

@@ -43,9 +43,9 @@ public final class SecRunDefaults {
     }
 
     public static final List<ColumnType> COLUMNS = Collections.unmodifiableList(Arrays.asList(
-            new ColumnType("KW-402.5", "Shodex KW-402.5-4F, 4.9 mL", 4.99),
-            new ColumnType("KW-403", "Shodex KW-403-4F, 4.9 mL", 4.99),
-            new ColumnType("KW-404", "Shodex KW-404-4F, 4.9 mL", 4.99),
+            new ColumnType("KW-402.5", "KW-402.5-4F, 4.9 mL", 4.99),
+            new ColumnType("KW-403", "KW-403-4F, 4.9 mL", 4.99),
+            new ColumnType("KW-404", "KW-404-4F, 4.9 mL", 4.99),
             new ColumnType("S-200", "Superdex 200 Increase 24 mL", 24.0),
             new ColumnType("S-75", "Superdex 75 Increase 24 mL", 24.0)
     ));
